@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- säkerhetsregel: sidan får bara ladda filer från sajten själv (plus blob:/data: som notprogrammet
-     använder internt). Inga externa skript, typsnitt eller anrop, inte ens om något skulle injiceras. -->
+     använder internt), så inga skript, typsnitt eller anrop går till andra tjänster. Regeln tillåter
+     inbäddade skript ('unsafe-inline'), eftersom sidans egen kod ligger så. Den stoppar därför inte ett
+     skript som skulle hamna i sidan av misstag: text från adressfältet får aldrig skrivas in som HTML. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23b0502a%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-size=%2219%22 font-family=%22Georgia,serif%22 font-weight=%22700%22 text-anchor=%22middle%22 fill=%22white%22%3ET%3C/text%3E%3C/svg%3E">
 <title>Gitarrteknik</title>
@@ -632,7 +634,10 @@ const store = {
 
 const kort = DATA.kort;
 const blockkod = k => /^[A-F]\./.test(k.block) ? k.block[0] : '0';
-const byId = Object.fromEntries(kort.map(k => [k.id, k]));
+// utan prototyp: en adress som #constructor ska inte träffa något som alla objekt ärver
+const byId = Object.assign(Object.create(null), Object.fromEntries(kort.map(k => [k.id, k])));
+// kortets id ur adressfältet; en trasig adress (t.ex. #%) räknas som tom i stället för att ge ett fel
+function hashId() { try { return decodeURIComponent(location.hash.slice(1)); } catch (e) { return ''; } }
 const opts = Object.assign({ metronom: true, inrakning: false, loop: true, komp: 'groove', diag: 'ro' }, store.get('opts', {}));
 if (!['av', 'bordun', 'groove'].includes(opts.komp)) opts.komp = 'groove';
 delete opts.bordun;
@@ -751,7 +756,7 @@ function buildNav() {
   $('#kortval').innerHTML = sel;
   $('#kortval').onchange = e => {
     // på smala mobiler ligger ljust/mörkt läge i listan i stället för som knapp i toppen
-    if (e.target.value === 'tema') { tema.byt(); visaTema(); e.target.value = decodeURIComponent(location.hash.slice(1)) || kort[0].id; return; }
+    if (e.target.value === 'tema') { tema.byt(); visaTema(); e.target.value = hashId() || kort[0].id; return; }
     location.hash = e.target.value;
   };
   kort.forEach(updateProg);
@@ -1349,7 +1354,7 @@ window.addEventListener('afterprint', () => {
   document.body.classList.remove('pappersvy');
   $('#main-at').style.zoom = '';
 });
-window.addEventListener('hashchange', () => visa(decodeURIComponent(location.hash.slice(1))));
+window.addEventListener('hashchange', () => visa(hashId()));
 
 // stöd-länken uppe till höger, bara på den publika varianten (där donation är satt)
 if (DATA.donation) { $('#stod').href = DATA.donation.url; $('#stod').hidden = false; }
@@ -1376,7 +1381,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setT
 
 buildNav();
 visaTema();
-visa(decodeURIComponent(location.hash.slice(1)));
+visa(hashId());
 </script>
 </body>
 </html>
